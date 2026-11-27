@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.92" />
+      <stop offset="0.45" stop-color="#c7ccff" stop-opacity="0.55" />
+      <stop offset="0.75" stop-color="#7d86ff" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.18" />
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85" />
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="orb" cx="0.25" cy="0.15" r="0.9">
+      <stop offset="0" stop-color="#aab4ff" stop-opacity="0.9" />
+      <stop offset="1" stop-color="#5b46c8" stop-opacity="0.15" />
+    </radialGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.2" />
+    </filter>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#050507" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#orb)" opacity="0.55" />
+  <rect x="7" y="7" width="50" height="50" rx="13" fill="url(#glass)" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.2" />
+  <rect x="9" y="9" width="46" height="22" rx="10" fill="url(#shine)" opacity="0.5" />
+  <ellipse cx="32" cy="13" rx="17" ry="5" fill="#ffffff" opacity="0.35" filter="url(#soft)" />
+  <path d="M21 21 L43 43 M43 21 L21 43" stroke="#08080c" stroke-opacity="0.82" stroke-width="6" stroke-linecap="round" />
+  <path d="M22 22 L34 34" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1.6" stroke-linecap="round" />
+  <path d="M42 22 L30 34" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round" />
+  <circle cx="47" cy="17" r="2.4" fill="#ffffff" opacity="0.8" />
+</svg>
