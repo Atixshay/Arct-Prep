@@ -19,10 +19,10 @@ export default function Syllabus() {
   const done = data.chapters.filter((c) => c.status >= 2).length;
   const overall = data.chapters.length ? Math.round((done / data.chapters.length) * 100) : 0;
 
-  const cycle = (id: string) =>
+  const setStatus = (id: string, status: 0 | 1 | 2 | 3) =>
     update((d) => {
       const c = d.chapters.find((x) => x.id === id);
-      if (c) c.status = ((c.status + 1) % 4) as 0 | 1 | 2 | 3;
+      if (c) c.status = status;
     });
 
   const addChapter = () => {
@@ -68,7 +68,7 @@ export default function Syllabus() {
           <i style={{ width: `${overall}%` }} />
         </div>
         <p className="tiny" style={{ marginTop: 10 }}>
-          Every {data.profile.exam} chapter is pre-loaded. Tap a status pill to move it forward.
+          Every {data.profile.exam} chapter is pre-loaded. Pick a status for each chapter as you go.
         </p>
       </div>
 
@@ -111,13 +111,6 @@ export default function Syllabus() {
           <h4 style={{ margin: 0 }}>
             {subject} · {bySubject.filter((c) => c.status >= 2).length}/{bySubject.length} done
           </h4>
-          <div className="row" style={{ gap: 5 }}>
-            {STATUS_LABELS.map((label, i) => (
-              <span key={label} className={`status-pill s${i}`} style={{ cursor: 'default' }}>
-                {label}
-              </span>
-            ))}
-          </div>
         </div>
         {visible.length ? (
           visible.map((c) => (
@@ -125,9 +118,18 @@ export default function Syllabus() {
               <span className="t" style={{ opacity: c.status >= 2 ? 0.65 : 1 }}>
                 {c.name}
               </span>
-              <button className={`status-pill s${c.status}`} onClick={() => cycle(c.id)}>
-                {STATUS_LABELS[c.status]}
-              </button>
+              <div className="status-set" role="group" aria-label={`Status for ${c.name}`}>
+                {STATUS_LABELS.map((label, i) => (
+                  <button
+                    key={label}
+                    className={`s${i}${c.status === i ? ' on' : ''}`}
+                    aria-pressed={c.status === i}
+                    onClick={() => setStatus(c.id, i as 0 | 1 | 2 | 3)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <button
                 className="x"
                 onClick={() =>
