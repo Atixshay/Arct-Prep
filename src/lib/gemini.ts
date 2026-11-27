@@ -1,7 +1,7 @@
 import type { AppData, ChatMessage } from '../types';
 import { daysLeft, minutesOfDay, today } from './util';
 
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-3.8-flash';
 
 export const buildContext = (data: AppData) => {
   const { profile, chapters, sessions, mocks, mistakes, tasks, questions } = data;
