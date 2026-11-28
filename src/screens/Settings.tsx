@@ -12,6 +12,7 @@ import {
   type PresenceState,
 } from '../lib/discord';
 import { isConfigured } from '../lib/supabase';
+import AuthModal from '../components/AuthModal';
 
 function LinkRow({ label, value, ok }: { label: string; value: string; ok: boolean | null }) {
   return (
@@ -25,7 +26,7 @@ function LinkRow({ label, value, ok }: { label: string; value: string; ok: boole
 }
 
 export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
-  const { data, update, wipe } = useStore();
+  const { data, update, wipe, user, sync, cloud, signOutAccount, syncNow } = useStore();
   const p = data.profile;
   const [form, setForm] = useState({
     name: p.name,
@@ -40,6 +41,9 @@ export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
   const [showKey, setShowKey] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [presence, setPresence] = useState<PresenceState>(getPresenceState());
+  const [authOpen, setAuthOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     setForm({
@@ -84,9 +88,22 @@ export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
     URL.revokeObjectURL(url);
   };
 
-  const removeAll = () => {
-    wipe();
-    goHome?.();
+  const removeAll = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    const result = await wipe();
+    setDeleting(false);
+
+    if (!result.ok) {
+      // Do not sign out with the cloud row still there.
+      setDeleteError(
+        `Nothing was deleted: ${result.error ?? 'unknown error'}. You are still signed in — fix the connection or schema and retry.`,
+      );
+      return;
+    }
+
+    if (user) await signOutAccount();
+    else goHome?.();
     window.scrollTo({ top: 0 });
   };
 
@@ -94,6 +111,48 @@ export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
 
   return (
     <div className="stack">
+      <div className="panel glass">
+        <h4>Account &amp; sync</h4>
+        {user ? (
+          <>
+            <p className="muted">
+              Signed in as <b style={{ color: '#fff' }}>{user.email}</b>. Changes save to your account
+              automatically, so your planner, syllabus and mocks follow you to another device.
+            </p>
+            <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+              <span className={`tag sync-${sync.state}`}>{sync.message}</span>
+              <button className="btn btn-sm" onClick={() => void syncNow()}>
+                Sync now
+              </button>
+              <button className="btn btn-sm btn-ghost" onClick={() => void signOutAccount()}>
+                Sign out
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted">
+              {cloud
+                ? 'You are in guest mode, so this workspace stays in this browser. Sign in with email to sync it across devices.'
+                : 'Email accounts are off in this build: add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, redeploy, then sign in here.'}
+            </p>
+            <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+              <span className="tag">{sync.message}</span>
+              {cloud && (
+                <button className="btn btn-sm btn-primary" onClick={() => setAuthOpen(true)}>
+                  Sign in with email
+                </button>
+              )}
+            </div>
+            {cloud && (
+              <p className="tiny" style={{ marginTop: 8 }}>
+                Guest data in this browser is kept for your account as soon as you sign in.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <div className="panel glass">
           <h4>Profile &amp; exam</h4>
@@ -182,7 +241,7 @@ export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
                 type={showKey ? 'text' : 'password'}
                 value={keyDraft}
                 onChange={(e) => setKeyDraft(e.target.value)}
-                placeholder={import.meta.env.VITE_GEMINI_API_KEY ? 'Using key from .env' : 'AIza…'}
+                placeholder="AIza…"
               />
               <button className="btn btn-sm" onClick={() => setShowKey((v) => !v)}>
                 {showKey ? 'Hide' : 'Show'}
@@ -378,14 +437,15 @@ export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
       <div className="panel glass">
         <h4>Data &amp; account</h4>
         <p className="muted">
-          X Prep stores everything in this browser. Export a backup any time, or delete all of it for
-          good — tasks, sessions, syllabus progress, mocks, mistakes, groups and chat.
+          {user
+            ? 'Export a backup any time, or delete all of it for good. This removes the saved workspace on your account first, confirms it is gone, and only then signs you out and clears this browser.'
+            : 'X Prep stores everything in this browser. Export a backup any time, or delete all of it for good — tasks, sessions, syllabus progress, mocks, mistakes, groups and chat.'}
         </p>
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
           <button className="btn btn-sm" onClick={exportJson}>
             Export JSON
           </button>
-          <button className="btn btn-sm" onClick={() => goHome?.()}>
+          <button className="btn btn-sm" onClick={() => (user ? void signOutAccount() : goHome?.())}>
             Sign out
           </button>
           {!confirmDelete ? (
@@ -395,13 +455,25 @@ export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
           ) : (
             <span className="row" style={{ gap: 8 }}>
               <span className="tiny">This cannot be undone. Delete everything?</span>
-              <button className="btn btn-sm btn-danger" onClick={removeAll}>
-                Yes, delete everything
+              <button className="btn btn-sm btn-danger" onClick={() => void removeAll()} disabled={deleting}>
+                {deleting ? 'Deleting…' : 'Yes, delete everything'}
               </button>
-              <button className="btn btn-sm" onClick={() => setConfirmDelete(false)}>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setConfirmDelete(false);
+                  setDeleteError('');
+                }}
+                disabled={deleting}
+              >
                 Cancel
               </button>
             </span>
+          )}
+          {deleteError && (
+            <p className="tiny" style={{ color: '#ffb3b3', marginTop: 10 }}>
+              {deleteError}
+            </p>
           )}
         </div>
       </div>
@@ -409,6 +481,8 @@ export default function SettingsScreen({ goHome }: { goHome?: () => void }) {
       <p className="tiny" style={{ textAlign: 'center', paddingBottom: 10 }}>
         X Prep · Developed by <span style={{ color: '#c9cdf0' }}>ARCT Developments</span>
       </p>
+
+      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
     </div>
   );
 }

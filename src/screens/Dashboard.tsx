@@ -38,7 +38,7 @@ const NAV: NavItem[] = [
 const NAV_GROUPS = [...new Set(NAV.map((item) => item.group))];
 
 export default function Dashboard() {
-  const { data, signOut } = useStore();
+  const { data, signOut, user, signOutAccount } = useStore();
   const [view, setView] = useState<ViewKey>('planner');
   const [expanded, setExpanded] = useState(false);
 
@@ -164,10 +164,13 @@ export default function Dashboard() {
               Show everything
             </button>
           )}
-          <button className="btn btn-sm btn-ghost" onClick={signOut}>
+          <button className="btn btn-sm btn-ghost" onClick={() => (user ? void signOutAccount() : signOut())}>
             Sign out
           </button>
           <p className="tiny" style={{ padding: '6px 4px 0' }}>
+            {user ? user.email : 'Guest · this browser'}
+          </p>
+          <p className="tiny" style={{ padding: '2px 4px 0' }}>
             Developed by <span style={{ color: '#c9cdf0' }}>ARCT Developments</span>
           </p>
         </div>

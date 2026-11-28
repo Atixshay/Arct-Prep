@@ -1,7 +1,8 @@
 import type { AppData, ChatMessage } from '../types';
 import { daysLeft, minutesOfDay, today } from './util';
 
-const MODEL = 'gemini-3.8-flash';
+// Newest first. Google retires models for new projects, so fall back down the list.
+const MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
 
 export const buildContext = (data: AppData) => {
   const { profile, chapters, sessions, mocks, mistakes, tasks, questions } = data;
@@ -36,23 +37,32 @@ export async function askGemini(
 ): Promise<string> {
   if (!key) throw new Error('Add your Gemini API key in Settings → AI mentor first.');
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(key)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: context }] },
-        contents: history.map((message) => ({
-          role: message.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: message.text }],
-        })),
-        generationConfig: { temperature: 0.75, maxOutputTokens: 1024 },
-      }),
-    },
-  );
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: context }] },
+    contents: history.map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.text }],
+    })),
+    generationConfig: { temperature: 0.75, maxOutputTokens: 1024 },
+  });
 
-  if (!res.ok) {
+  let lastError = 'no Gemini model was available';
+
+  for (const model of MODELS) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body },
+    );
+
+    if (res.ok) {
+      const json = await res.json();
+      const text: string =
+        json?.candidates?.[0]?.content?.parts
+          ?.map((part: { text?: string }) => part.text ?? '')
+          .join('') ?? '';
+      return text.trim() || 'The mentor returned an empty reply. Try again.';
+    }
+
     let detail = `${res.status}`;
     try {
       const err = await res.json();
@@ -60,13 +70,15 @@ export async function askGemini(
     } catch {
       /* keep status */
     }
-    throw new Error(`Gemini error: ${detail}`);
+    lastError = detail;
+
+    // Retired or renamed model → try the next one. Bad key, quota or a bad
+    // request would fail the same way on every model, so stop there.
+    const modelProblem =
+      res.status === 404 ||
+      /(no longer available|not found|not supported|does not exist|deprecated|invalid model)/i.test(detail);
+    if (!modelProblem) throw new Error(`Gemini error: ${detail}`);
   }
 
-  const json = await res.json();
-  const text: string =
-    json?.candidates?.[0]?.content?.parts
-      ?.map((part: { text?: string }) => part.text ?? '')
-      .join('') ?? '';
-  return text.trim() || 'The mentor returned an empty reply. Try again.';
+  throw new Error(`Gemini error: ${lastError}`);
 }

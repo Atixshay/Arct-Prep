@@ -1,13 +1,28 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Group, Room } from '../types';
 
-const url = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '').trim();
-const anon = ((import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '').trim();
+const env = import.meta.env as Record<string, string | undefined>;
+const url = (env.VITE_SUPABASE_URL ?? '').trim();
+// Supabase renamed the anon key to "publishable key"; accept either name.
+const anon = (env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || '').trim();
 
 const supabase: SupabaseClient | null =
-  url && anon ? createClient(url, anon, { auth: { persistSession: false } }) : null;
+  url && anon
+    ? createClient(url, anon, {
+        auth: {
+          // Keeps email accounts signed in across reloads and lets the client
+          // consume password-recovery tokens that Supabase puts in the URL.
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      })
+    : null;
 
 export const isConfigured = Boolean(supabase);
+
+/** Shared client, or null when the Supabase env vars are missing. */
+export const getClient = () => supabase;
 
 const makeCode = () =>
   Math.random().toString(36).slice(2, 8).toUpperCase();

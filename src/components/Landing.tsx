@@ -12,7 +12,7 @@ const FEATURES: [string, string, string][] = [
   ['✎', 'Mistake notebook', 'Log conceptual, calculational, silly and formula errors by chapter and see which ones keep repeating.'],
   ['⇄', 'Learning groups & rooms', 'Private groups with invite codes, plus silent, Pomodoro and doubt rooms. Supabase keys make them live.'],
   ['⌁', 'Discord rich presence', 'Show a custom “studying Physics · Pomodoro” status in the Discord app while you are in deep work.'],
-  ['◈', 'Private by default', 'No ads, no reviews, no tracking. Your data lives in your browser — export it or delete all of it anytime.'],
+  ['◈', 'Private by default', 'No ads, no reviews, no tracking. Work as a guest in your browser, or create an email account to sync across devices — export or delete everything anytime.'],
 ];
 
 export default function Landing() {
@@ -64,7 +64,7 @@ export default function Landing() {
           <button className="btn btn-sm" onClick={guest}>
             Guest mode
           </button>
-          <button className="btn btn-sm btn-primary" onClick={() => setAuthOpen(true)}>
+                    <button className="btn btn-sm btn-primary" onClick={() => setAuthOpen(true)}>
             Sign in
           </button>
         </div>

@@ -24,13 +24,22 @@ const TABS: { key: Tab; label: string }[] = [
 
 function TaskRow({ task, onToggle, onRemove }: { task: Task; onToggle: () => void; onRemove: () => void }) {
   return (
-    <div className={`task${task.done ? ' done' : ''}`}>
-      <button className="check" onClick={onToggle} aria-label="toggle task">
-        {task.done ? '✓' : ''}
+    <div className={`task-card${task.done ? ' is-done' : ''}`}>
+      <button
+        className="tick"
+        onClick={onToggle}
+        aria-pressed={task.done}
+        aria-label={task.done ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12.6l4.4 4.4L19 7.4" />
+        </svg>
       </button>
-      <span className="t">{task.title}</span>
-      <span className="tag">{task.subject}</span>
-      <button className="x" onClick={onRemove} aria-label="delete task">
+      <div className="task-body">
+        <span className="task-title">{task.title}</span>
+        <span className="task-sub">{task.subject}</span>
+      </div>
+      <button className="task-del" onClick={onRemove} aria-label={`Delete ${task.title}`}>
         ✕
       </button>
     </div>
@@ -67,19 +76,15 @@ function TaskForm({
       onChange={(e) => setTitle(e.target.value)}
       onKeyDown={(e) => e.key === 'Enter' && add()}
       placeholder={placeholder}
+      aria-label="New task"
     />
   );
   const select = (
-    <select value={subject} onChange={(e) => setSubject(e.target.value)}>
+    <select value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject">
       {subjects.map((s) => (
         <option key={s}>{s}</option>
       ))}
     </select>
-  );
-  const button = (
-    <button className="btn btn-primary btn-sm" onClick={add}>
-      Add
-    </button>
   );
 
   if (inline) {
@@ -87,17 +92,37 @@ function TaskForm({
       <div className="row" style={{ gap: 6 }}>
         {field}
         {select}
-        {button}
+        <button className="btn btn-primary btn-sm" onClick={add} disabled={!title.trim()}>
+          Add
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="stack" style={{ gap: 9 }}>
-      {field}
-      <div className="row">
-        {select}
-        {button}
+    <div className="composer">
+      <div className="composer-row">
+        <span className="composer-plus" aria-hidden="true">
+          +
+        </span>
+        {field}
+        <button className="btn btn-primary btn-sm composer-add" onClick={add} disabled={!title.trim()}>
+          Add task
+        </button>
+      </div>
+      <div className="composer-subjects" role="group" aria-label="Task subject">
+        <span className="tiny">Subject</span>
+        {subjects.map((s) => (
+          <button
+            key={s}
+            type="button"
+            className={`subj-chip${subject === s ? ' on' : ''}`}
+            aria-pressed={subject === s}
+            onClick={() => setSubject(s)}
+          >
+            {s}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -117,7 +142,9 @@ export default function Planner() {
 
   const tasksFor = (date: string) => data.tasks.filter((task) => task.date === date);
   const todays = tasksFor(today());
-  const doneToday = todays.filter((task) => task.done).length;
+  const pendingToday = todays.filter((task) => !task.done);
+  const completedToday = todays.filter((task) => task.done);
+  const doneToday = completedToday.length;
   const pct = todays.length ? Math.round((doneToday / todays.length) * 100) : 0;
 
   const weeks = useMemo(() => weekDates(weekStart(today(), weekOffset)), [weekOffset]);
@@ -177,52 +204,122 @@ export default function Planner() {
       </div>
 
       {tab === 'today' && (
-        <div className="grid-2">
-          <div className="panel glass">
-            <h4>Add a task</h4>
+        <div className="grid-2 today-grid">
+          <div className="panel glass today-main">
+            <div className="today-head">
+              <div>
+                <p className="eyebrow">Today</p>
+                <h3 className="today-date">
+                  {prettyDate(today(), { weekday: 'long', day: 'numeric', month: 'long' })}
+                </h3>
+              </div>
+              <div className="today-score" title={`${doneToday} of ${todays.length} tasks done`}>
+                <b>{doneToday}</b>
+                <span>/{todays.length}</span>
+              </div>
+            </div>
+
+            <div className="bar today-bar">
+              <i style={{ width: `${pct}%` }} />
+            </div>
+
             <TaskForm
               key={data.profile.exam}
               date={today()}
               subjects={subjects}
-              placeholder="What do you want to accomplish?"
+              placeholder="Add a task for today…"
             />
-            <div style={{ marginTop: 16 }}>{taskList(today(), 'No tasks yet — add one above.')}</div>
+
+            <div className="task-list">
+              {pendingToday.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggle={() => toggle(task.id)}
+                  onRemove={() => remove(task.id)}
+                />
+              ))}
+
+              {!todays.length && (
+                <div className="task-empty">
+                  Nothing planned yet. Add one small, specific task above — that is how the day starts.
+                </div>
+              )}
+
+              {completedToday.length > 0 && (
+                <details className="done-group" open>
+                  <summary>
+                    Completed <span>{completedToday.length}</span>
+                  </summary>
+                  {completedToday.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      onToggle={() => toggle(task.id)}
+                      onRemove={() => remove(task.id)}
+                    />
+                  ))}
+                </details>
+              )}
+            </div>
           </div>
 
           <div className="stack">
-            <div className="panel glass">
-              <h4>Today’s completion</h4>
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                <div className="big">{pct}%</div>
-                <p className="muted">
-                  {doneToday}/{todays.length} done · {minutesOfDay(data.sessions, today())}m focused
-                </p>
+            <div className="panel glass ring-card">
+              <div className="ring-wrap">
+                <svg viewBox="0 0 120 120" className="ring" role="img" aria-label={`${pct}% of today's tasks done`}>
+                  <defs>
+                    <linearGradient id="plannerRing" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#ffffff" />
+                      <stop offset="100%" stopColor="#8b94ff" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="60" cy="60" r="52" className="ring-track" />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="52"
+                    className="ring-fill"
+                    stroke="url(#plannerRing)"
+                    style={{ strokeDashoffset: 327 - (327 * pct) / 100 }}
+                  />
+                </svg>
+                <div className="ring-label">
+                  <b>{pct}%</b>
+                  <span>done</span>
+                </div>
               </div>
-              <div className="bar" style={{ marginTop: 12 }}>
-                <i style={{ width: `${pct}%` }} />
-              </div>
-              <p className="tiny" style={{ marginTop: 12 }}>
+              <p className="muted" style={{ textAlign: 'center' }}>
+                {doneToday}/{todays.length} tasks · {minutesOfDay(data.sessions, today())} min focused
+              </p>
+              <p className="tiny" style={{ textAlign: 'center' }}>
                 Small honest days beat imaginary 14-hour ones.
               </p>
             </div>
 
             <div className="panel glass">
               <h4>This week at a glance</h4>
-              <div className="timeline-bars">
+              <div className="week-bars">
                 {weekDates(weekStart(today())).map((date) => {
                   const list = tasksFor(date);
                   const done = list.filter((task) => task.done).length;
+                  const dayPct = list.length ? Math.round((done / list.length) * 100) : 0;
                   return (
                     <div
                       key={date}
+                      className={`week-bar${date === today() ? ' on' : ''}`}
                       title={`${prettyDate(date)} · ${done}/${list.length} tasks`}
-                      style={{ height: `${Math.max((list.length ? done / list.length : 0) * 100, 6)}%` }}
-                    />
+                    >
+                      <div className="week-bar-track">
+                        <i style={{ height: `${dayPct}%` }} />
+                      </div>
+                      <span>{weekday(date).slice(0, 2)}</span>
+                    </div>
                   );
                 })}
               </div>
               <p className="tiny" style={{ marginTop: 8 }}>
-                Mon → Sun · completion
+                Mon → Sun · share of tasks completed
               </p>
             </div>
           </div>

@@ -72,18 +72,58 @@ Groups and rooms work locally without this. For live sync:
 1. Create a project at https://supabase.com.
 2. Open **SQL Editor** and run [`supabase/schema.sql`](supabase/schema.sql)
    (creates `xp_groups`, `xp_rooms`, and their access policies).
-3. Copy **Project URL** and **anon public key** from Project Settings → API into
-   `.env`:
+3. Copy **Project URL** and the **publishable key** (older projects: anon public
+   key) from the Connect dialog or Settings → API Keys into `.env`:
 
    ```env
    VITE_SUPABASE_URL=https://your-project.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-anon-key
+   VITE_SUPABASE_ANON_KEY=sb_publishable_xxx
    ```
+
+   `VITE_SUPABASE_PUBLISHABLE_KEY` is accepted as an alias for the second one.
 
 4. Restart `npm run dev`. Settings → Integrations should read
    “Supabase connected”.
 
 `.env` is gitignored and never contains user keys.
+
+### Email accounts (optional)
+
+The same Supabase project powers email sign-up and per-account sync. The
+`xp_state` table in `schema.sql` stores one workspace per account, protected by
+row-level security so only its owner can read or write it. Nothing else is
+needed.
+
+1. Supabase → **Authentication → Providers** → Email: keep it enabled.
+2. Optional, for instant sign-in during testing: **Authentication → Sign In /
+   Providers → Email** → turn off **Confirm email**. With it on (the default),
+   users get a confirmation link before their first sign-in.
+3. **Authentication → URL Configuration** → set Site URL to your deployed URL
+   (e.g. `https://xprep.vercel.app`) and add `http://localhost:3000` as a
+   redirect URL.
+
+### Password resets
+
+The sign-in form has a **Forgot password?** link. It asks Supabase to email a
+recovery link that returns to the site, where the app opens a "Set a new
+password" dialog and calls `updateUser` for the signed-in recovery session.
+Expired or already-used links show the reason Supabase returns instead of
+silently failing.
+
+For the link to come back to the right place:
+
+1. **Authentication → URL Configuration → Redirect URLs** must include every
+   origin you use, e.g. `https://your-site.vercel.app/**` and
+   `http://localhost:3000/**`.
+2. Supabase's built-in email sender is rate-limited and meant for testing. For
+   real traffic configure **Authentication → Emails → SMTP Settings**.
+
+Without keys the app keeps working as a guest account in the browser; the
+email form explains that instead of failing silently.
+
+Per-device secrets (Gemini API key, Discord Application ID) are never uploaded —
+only planner, syllabus, sessions, mocks, mistakes, targets, questions and chat
+are synced.
 
 ## Project layout
 
